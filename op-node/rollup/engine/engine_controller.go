@@ -67,7 +67,7 @@ type Metrics interface {
 }
 
 type SyncDeriver interface {
-	OnELSyncStarted()
+	OnELSyncStarted(finalized eth.L2BlockRef)
 }
 
 type AttributesForceResetter interface {
@@ -589,7 +589,7 @@ func (e *EngineController) insertUnsafePayload(ctx context.Context, envelope *et
 			e.syncStatus = syncStatusStartedEL
 			e.log.Info("Starting EL sync")
 			e.elStart = e.clock.Now()
-			e.SyncDeriver.OnELSyncStarted()
+			e.SyncDeriver.OnELSyncStarted(b)
 		} else if err == nil {
 			e.syncStatus = syncStatusFinishedEL
 			e.log.Info("Skipping EL sync and going straight to CL sync because there is a finalized block", "id", b.ID())

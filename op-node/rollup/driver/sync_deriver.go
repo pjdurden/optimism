@@ -142,14 +142,23 @@ func (s *SyncDeriver) onSafeDerivedBlock(ctx context.Context, x engine.SafeDeriv
 	}
 }
 
-func (s *SyncDeriver) OnELSyncStarted() {
-	// The EL sync may progress the safe head in the EL without deriving those blocks from L1
-	// which means the safe head db will miss entries so we need to remove all entries to avoid returning bad data
-	s.Log.Warn("Clearing safe head db because EL sync started")
-	if s.SafeHeadNotifs != nil {
-		if err := s.SafeHeadNotifs.SafeHeadReset(eth.L2BlockRef{}); err != nil {
-			s.Log.Error("Failed to notify safe-head reset when optimistically syncing")
-		}
+func (s *SyncDeriver) OnELSyncStarted(finalized eth.L2BlockRef) {
+	// The EL sync may progress the safe head in the EL without deriving those blocks from L1,
+	// so any safe-head-db entries past the EL's finalized block can no longer be trusted.
+	// When a real (non-genesis) finalized head is known we truncate at it, preserving the
+	// previously-derived history below it. Otherwise nothing reliable exists to keep, so wipe.
+	if s.SafeHeadNotifs == nil {
+		return
+	}
+	cutoff := finalized
+	if cutoff == (eth.L2BlockRef{}) || cutoff.Hash == s.Config.Genesis.L2.Hash {
+		cutoff = eth.L2BlockRef{}
+		s.Log.Warn("Clearing safe head db because EL sync started")
+	} else {
+		s.Log.Warn("Truncating safe head db at finalized head before post-finalization EL sync", "finalized", cutoff.ID())
+	}
+	if err := s.SafeHeadNotifs.SafeHeadReset(cutoff); err != nil {
+		s.Log.Error("Failed to reset safe head db before EL sync", "err", err)
 	}
 }
 

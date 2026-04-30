@@ -29,7 +29,7 @@ func (discardEmitter) Emit(context.Context, event.Event) {}
 
 type noopSyncDeriver struct{}
 
-func (noopSyncDeriver) OnELSyncStarted() {}
+func (noopSyncDeriver) OnELSyncStarted(eth.L2BlockRef) {}
 
 // buildELSyncTipChain returns genesis L2 b0 .. b3 (tip) with BlockTime=2 and a valid payload for b3.
 func buildELSyncTipChain(t *testing.T) (*rollup.Config, eth.L2BlockRef, eth.L2BlockRef, eth.L2BlockRef, eth.L2BlockRef, *eth.ExecutionPayloadEnvelope) {
