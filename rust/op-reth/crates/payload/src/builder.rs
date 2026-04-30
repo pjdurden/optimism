@@ -1,7 +1,7 @@
 //! Optimism payload builder implementation.
 use crate::{
     OpAttributes, OpPayloadBuilderAttributes, OpPayloadPrimitives, config::OpBuilderConfig,
-    error::OpPayloadBuilderError, payload::OpBuiltPayload,
+    error::OpPayloadBuilderError, metrics::SDMPayloadMetrics, payload::OpBuiltPayload,
 };
 use alloy_consensus::{BlockHeader, Sealable, Transaction, Typed2718, transaction::Recovered};
 use alloy_evm::Evm as AlloyEvm;
@@ -84,6 +84,19 @@ where
     })?;
     debug!(target: "payload_builder", "post-exec tx included in block");
     Ok(true)
+}
+
+#[derive(Debug, Clone, Copy)]
+struct SDMPayloadMetricRecord {
+    included: bool,
+    refund_gas_total: u64,
+    entry_count: usize,
+}
+
+impl SDMPayloadMetricRecord {
+    fn record(self) {
+        SDMPayloadMetrics::default().record(self.included, self.refund_gas_total, self.entry_count);
+    }
 }
 
 /// Optimism's payload builder
@@ -455,14 +468,25 @@ impl<Txs> OpBuilder<'_, Txs> {
             }
         }
 
-        if ctx.sdm_production_enabled() {
+        let sdm_payload_metrics = if ctx.sdm_production_enabled() {
             let block_number = builder.evm_mut().block().number().saturating_to();
             let entries = builder.executor_mut().take_post_exec_entries();
-            try_include_post_exec_tx(block_number, entries, |tx| builder.execute_transaction(tx))?;
-        }
+            let refund_gas_total = entries.iter().map(|entry| entry.gas_refund).sum();
+            let entry_count = entries.len();
+            let included = try_include_post_exec_tx(block_number, entries, |tx| {
+                builder.execute_transaction(tx)
+            })?;
+            Some(SDMPayloadMetricRecord { included, refund_gas_total, entry_count })
+        } else {
+            None
+        };
 
         let BlockBuilderOutcome { execution_result, hashed_state, trie_updates, block } =
             builder.finish(state_provider, None)?;
+
+        if let Some(metrics) = sdm_payload_metrics {
+            metrics.record();
+        }
 
         let sealed_block = Arc::new(block.sealed_block().clone());
         debug!(target: "payload_builder", id=%ctx.attributes().payload_id(), sealed_block_header = ?sealed_block.header(), "sealed built block");
