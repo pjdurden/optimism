@@ -161,6 +161,7 @@ favor-the-reviewer base='':
   claude \
     --print \
     --output-format stream-json \
+    --verbose \
     --agent rust-code-reviewer \
     --permission-mode plan \
     --model opus \
