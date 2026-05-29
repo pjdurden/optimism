@@ -107,6 +107,43 @@ lint-docs:
   RUSTDOCFLAGS="--cfg docsrs -D warnings --show-type-layout --generate-link-to-definition -Zunstable-options" \
     cargo +{{NIGHTLY}} doc --workspace --all-features --no-deps --document-private-items
 
+############################ Review #################################
+
+# Run the rust-code-reviewer agent over the current branch's Rust diff (read-only, latest opus, max effort). Base auto-detects from upstream / origin/HEAD; override with `base=...`.
+[script('bash')]
+favor-the-reviewer base='':
+  set -euo pipefail
+  base="{{base}}"
+  if [ -z "$base" ]; then
+    base=$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null \
+           || git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null \
+           || echo develop)
+  fi
+  head=$(git rev-parse --abbrev-ref HEAD)
+  merge_base=$(git merge-base "$base" HEAD)
+  prompt=$(cat <<EOF
+  Review the Rust changes on the current branch.
+
+  Branch: $head
+  Base:   $base (merge-base $merge_base)
+
+  Inspect the diff with:
+    git diff $merge_base...HEAD -- 'rust/**'
+
+  Follow your standard review process from .claude/agents/rust-code-reviewer.md,
+  including running the project's lint recipe (mise exec -- just l) from the
+  appropriate Rust workspace root before reading the diff. Report findings
+  scoped to the diff only.
+  EOF
+  )
+  claude \
+    --print \
+    --agent rust-code-reviewer \
+    --permission-mode plan \
+    --model opus \
+    --effort max \
+    "$prompt"
+
 ############################ no_std #################################
 
 # Check no_std compatibility for proof, protocol, alloy, and op-alloy crates
