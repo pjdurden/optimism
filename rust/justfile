@@ -116,34 +116,40 @@ favor-the-reviewer base='':
   command -v claude >/dev/null 2>&1 || { echo "claude CLI not found on PATH; install it before running favor-the-reviewer." >&2; exit 1; }
   base="{{base}}"
   if [[ -z "$base" ]]; then
-    base=$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null \
-           || git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null \
+    # Prefer origin/HEAD (the repo's default branch) so a pushed feature
+    # branch that tracks itself on origin doesn't end up diffing against
+    # HEAD. Fall back to @{upstream}, then origin/develop.
+    base=$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null \
+           || git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null \
            || echo origin/develop)
   fi
   head_ref=$(git rev-parse --abbrev-ref HEAD)
   merge_base=$(git merge-base "$base" HEAD)
-  prompt=$(printf '%s\n' \
-    "Review the Rust changes on the current branch." \
-    "" \
-    "Branch: $head_ref" \
-    "Base:   $base (merge-base $merge_base)" \
-    "" \
-    "Inspect the diff with:" \
-    "  git diff $merge_base...HEAD -- 'rust/**'" \
-    "" \
-    "Follow your standard review process from .claude/agents/rust-code-reviewer.md," \
-    "including running the project's lint recipe (mise exec -- just l) from the" \
-    "appropriate Rust workspace root before reading the diff. Report findings" \
-    "scoped to the diff only." \
-    "" \
-    "After presenting the findings, use the AskUserQuestion tool to ask which" \
-    "findings (if any) to apply, then apply only the selected ones.")
+  prompt=$(cat <<EOF
+  Review the Rust changes on the current branch.
+
+  Branch: $head_ref
+  Base:   $base (merge-base $merge_base)
+
+  Inspect the diff with:
+    git diff $merge_base...HEAD -- 'rust/**'
+
+  Follow your standard review process from .claude/agents/rust-code-reviewer.md,
+  including running the project's lint recipe (mise exec -- just l) from the
+  appropriate Rust workspace root before reading the diff. Report findings
+  scoped to the diff only.
+
+  After presenting the findings, use the AskUserQuestion tool to ask which
+  findings (if any) to apply, then apply only the selected ones.
+  EOF
+  )
   eta=$(date -v +10M '+%H:%M' 2>/dev/null || date -d '+10 min' '+%H:%M')
   echo "Reviewer starting with ETA before $eta.."
   echo
   start=$(date +%s)
-  trap 'end=$(date +%s); printf "\nReviewer finished in %dm %02ds\n" $(( (end - start) / 60 )) $(( (end - start) % 60 ))' EXIT
+  trap 'rc=$?; end=$(date +%s); printf "\nReviewer ran for %dm %02ds (exit %d)\n" $(( (end - start) / 60 )) $(( (end - start) % 60 )) "$rc"' EXIT
   echo "Please help us make our reviewer better by contributing to .claude/agents/rust-code-reviewer.md"
+  echo
   claude \
     --agent rust-code-reviewer \
     --model opus \
