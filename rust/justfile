@@ -143,7 +143,9 @@ favor-the-reviewer base='':
   jq_filter='. as $e |
     if $e.type == "assistant" then
       $e.message.content[]? |
-      if .type == "tool_use" then
+      if .type == "tool_use" and .name == "ExitPlanMode" then
+        .input.plan
+      elif .type == "tool_use" then
         "[tool] \(.name)" +
         (.input |
          if has("command") then ": \(.command | tostring | gsub("\n"; " ") | .[0:120])"
@@ -160,8 +162,7 @@ favor-the-reviewer base='':
     --print \
     --output-format stream-json \
     --agent rust-code-reviewer \
-    --disallowed-tools "Edit Write NotebookEdit" \
-    --permission-mode bypassPermissions \
+    --permission-mode plan \
     --model opus \
     --effort max \
     "$prompt" \
