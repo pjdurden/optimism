@@ -138,6 +138,8 @@ favor-the-reviewer base='':
   eta=$(date -v +10M '+%H:%M' 2>/dev/null || date -d '+10 min' '+%H:%M')
   echo "Review agent starting. Expected done before $eta"
   echo "Please help make our reviewer agent better by contributing to .claude/agents/rust-code-reviewer.md"
+  echo
+  echo
   start=$(date +%s)
   trap 'end=$(date +%s); printf "\nReview finished in %dm %02ds\n" $(( (end - start) / 60 )) $(( (end - start) % 60 ))' EXIT
   jq_filter='select(.type == "assistant")
