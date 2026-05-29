@@ -140,24 +140,10 @@ favor-the-reviewer base='':
   echo "Please help make our reviewer agent better by contributing to .claude/agents/rust-code-reviewer.md"
   start=$(date +%s)
   trap 'end=$(date +%s); printf "\nReview finished in %dm %02ds\n" $(( (end - start) / 60 )) $(( (end - start) % 60 ))' EXIT
-  jq_filter='. as $e |
-    if $e.type == "assistant" then
-      $e.message.content[]? |
-      if .type == "tool_use" and .name == "ExitPlanMode" then
-        .input.plan
-      elif .type == "tool_use" then
-        "[tool] \(.name)" +
-        (.input |
-         if has("command") then ": \(.command | tostring | gsub("\n"; " ") | .[0:120])"
-         elif has("file_path") then ": \(.file_path)"
-         elif has("pattern") then ": \(.pattern)"
-         elif has("path") then ": \(.path)"
-         else "" end)
-      elif .type == "text" then .text
-      else empty end
-    elif $e.type == "result" then
-      "[done] \($e.subtype // "ok")"
-    else empty end'
+  jq_filter='select(.type == "assistant")
+    | .message.content[]?
+    | select(.type == "tool_use" and .name == "ExitPlanMode")
+    | .input.plan'
   claude \
     --print \
     --output-format stream-json \
