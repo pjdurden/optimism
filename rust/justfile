@@ -136,13 +136,11 @@ favor-the-reviewer base='':
   appropriate Rust workspace root before reading the diff. Report findings
   scoped to the diff only."
   eta=$(date -v +10M '+%H:%M' 2>/dev/null || date -d '+10 min' '+%H:%M')
-  echo "Please help make our reviewer agent better by contributing to .claude/agents/rust-code-reviewer.md"
-  echo
-  echo "Review agent starting. Expected done before $eta"
-  echo
+  echo "Reviewer starting with ETA before $eta.."
   echo
   start=$(date +%s)
-  trap 'end=$(date +%s); printf "\nReview finished in %dm %02ds\n" $(( (end - start) / 60 )) $(( (end - start) % 60 ))' EXIT
+  trap 'end=$(date +%s); printf "\nReviewer finished in %dm %02ds\n" $(( (end - start) / 60 )) $(( (end - start) % 60 ))' EXIT
+  echo "Please help us make our reviewer better by contributing to .claude/agents/rust-code-reviewer.md"
   jq_filter='select(.type == "assistant")
     | .message.content[]?
     | select(.type == "tool_use" and .name == "ExitPlanMode")
