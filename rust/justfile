@@ -134,6 +134,8 @@ favor-the-reviewer base='':
   including running the project's lint recipe (mise exec -- just l) from the
   appropriate Rust workspace root before reading the diff. Report findings
   scoped to the diff only."
+  eta=$(date -v +10M '+%H:%M:%S' 2>/dev/null || date -d '+10 min' '+%H:%M:%S')
+  echo "Review agent starting. Expected done before $eta"
   claude \
     --print \
     --verbose \
