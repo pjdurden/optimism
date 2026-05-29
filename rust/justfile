@@ -136,8 +136,9 @@ favor-the-reviewer base='':
   appropriate Rust workspace root before reading the diff. Report findings
   scoped to the diff only."
   eta=$(date -v +10M '+%H:%M' 2>/dev/null || date -d '+10 min' '+%H:%M')
-  echo "Review agent starting. Expected done before $eta"
   echo "Please help make our reviewer agent better by contributing to .claude/agents/rust-code-reviewer.md"
+  echo
+  echo "Review agent starting. Expected done before $eta"
   echo
   echo
   start=$(date +%s)
