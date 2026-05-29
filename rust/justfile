@@ -113,18 +113,18 @@ lint-docs:
 [script('bash')]
 favor-the-reviewer base='':
   set -euo pipefail
+  command -v claude >/dev/null 2>&1 || { echo "claude CLI not found on PATH; install it before running favor-the-reviewer." >&2; exit 1; }
   base="{{base}}"
-  if [ -z "$base" ]; then
+  if [[ -z "$base" ]]; then
     base=$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null \
            || git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null \
-           || echo develop)
+           || echo origin/develop)
   fi
-  head=$(git rev-parse --abbrev-ref HEAD)
+  head_ref=$(git rev-parse --abbrev-ref HEAD)
   merge_base=$(git merge-base "$base" HEAD)
-  prompt=$(cat <<EOF
-  Review the Rust changes on the current branch.
+  prompt="Review the Rust changes on the current branch.
 
-  Branch: $head
+  Branch: $head_ref
   Base:   $base (merge-base $merge_base)
 
   Inspect the diff with:
@@ -133,13 +133,13 @@ favor-the-reviewer base='':
   Follow your standard review process from .claude/agents/rust-code-reviewer.md,
   including running the project's lint recipe (mise exec -- just l) from the
   appropriate Rust workspace root before reading the diff. Report findings
-  scoped to the diff only.
-  EOF
-  )
+  scoped to the diff only."
   claude \
     --print \
+    --verbose \
     --agent rust-code-reviewer \
-    --permission-mode plan \
+    --disallowed-tools "Edit Write NotebookEdit" \
+    --permission-mode bypassPermissions \
     --model opus \
     --effort max \
     "$prompt"
