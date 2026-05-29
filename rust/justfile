@@ -109,12 +109,11 @@ lint-docs:
 
 ############################ Review #################################
 
-# Run the rust-code-reviewer agent over the current branch's Rust diff (read-only, latest opus, max effort). Base auto-detects from upstream / origin/HEAD; override with `base=...`.
+# Run the rust-code-reviewer agent over the current branch's Rust diff in an interactive session (latest opus, max effort). The agent reviews, asks which findings to apply, then applies them. Base auto-detects from upstream / origin/HEAD; override with `base=...`.
 [script('bash')]
 favor-the-reviewer base='':
   set -euo pipefail
   command -v claude >/dev/null 2>&1 || { echo "claude CLI not found on PATH; install it before running favor-the-reviewer." >&2; exit 1; }
-  command -v jq >/dev/null 2>&1 || { echo "jq not found on PATH; install it before running favor-the-reviewer." >&2; exit 1; }
   base="{{base}}"
   if [[ -z "$base" ]]; then
     base=$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null \
@@ -123,38 +122,33 @@ favor-the-reviewer base='':
   fi
   head_ref=$(git rev-parse --abbrev-ref HEAD)
   merge_base=$(git merge-base "$base" HEAD)
-  prompt="Review the Rust changes on the current branch.
-
-  Branch: $head_ref
-  Base:   $base (merge-base $merge_base)
-
-  Inspect the diff with:
-    git diff $merge_base...HEAD -- 'rust/**'
-
-  Follow your standard review process from .claude/agents/rust-code-reviewer.md,
-  including running the project's lint recipe (mise exec -- just l) from the
-  appropriate Rust workspace root before reading the diff. Report findings
-  scoped to the diff only."
+  prompt=$(printf '%s\n' \
+    "Review the Rust changes on the current branch." \
+    "" \
+    "Branch: $head_ref" \
+    "Base:   $base (merge-base $merge_base)" \
+    "" \
+    "Inspect the diff with:" \
+    "  git diff $merge_base...HEAD -- 'rust/**'" \
+    "" \
+    "Follow your standard review process from .claude/agents/rust-code-reviewer.md," \
+    "including running the project's lint recipe (mise exec -- just l) from the" \
+    "appropriate Rust workspace root before reading the diff. Report findings" \
+    "scoped to the diff only." \
+    "" \
+    "After presenting the findings, use the AskUserQuestion tool to ask which" \
+    "findings (if any) to apply, then apply only the selected ones.")
   eta=$(date -v +10M '+%H:%M' 2>/dev/null || date -d '+10 min' '+%H:%M')
   echo "Reviewer starting with ETA before $eta.."
   echo
   start=$(date +%s)
   trap 'end=$(date +%s); printf "\nReviewer finished in %dm %02ds\n" $(( (end - start) / 60 )) $(( (end - start) % 60 ))' EXIT
   echo "Please help us make our reviewer better by contributing to .claude/agents/rust-code-reviewer.md"
-  jq_filter='select(.type == "assistant")
-    | .message.content[]?
-    | select(.type == "tool_use" and .name == "ExitPlanMode")
-    | .input.plan'
   claude \
-    --print \
-    --output-format stream-json \
-    --verbose \
     --agent rust-code-reviewer \
-    --permission-mode plan \
     --model opus \
     --effort max \
-    "$prompt" \
-    | jq -r "$jq_filter"
+    "$prompt"
 
 ############################ no_std #################################
 
