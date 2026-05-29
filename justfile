@@ -509,4 +509,4 @@ release-notes component from='latest' to='latest-rc' mode='':
 
 # Run the rust-code-reviewer agent over the current branch (delegates to rust/justfile).
 favor-the-reviewer base='':
-  cd rust && just favor-the-reviewer {{base}}
+  cd rust && just favor-the-reviewer "{{base}}"

@@ -125,6 +125,10 @@ favor-the-reviewer base='':
   fi
   head_ref=$(git rev-parse --abbrev-ref HEAD)
   merge_base=$(git merge-base "$base" HEAD)
+  if git diff --quiet "$merge_base"..HEAD -- 'rust/**'; then
+    echo "No Rust changes on $head_ref relative to $base; nothing to review."
+    exit 0
+  fi
   prompt=$(cat <<EOF
   Review the Rust changes on the current branch.
 
@@ -132,7 +136,7 @@ favor-the-reviewer base='':
   Base:   $base (merge-base $merge_base)
 
   Inspect the diff with:
-    git diff $merge_base...HEAD -- 'rust/**'
+    git diff $merge_base..HEAD -- 'rust/**'
 
   Follow your standard review process from .claude/agents/rust-code-reviewer.md,
   including running the project's lint recipe (mise exec -- just l) from the
