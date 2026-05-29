@@ -114,6 +114,7 @@ lint-docs:
 favor-the-reviewer base='':
   set -euo pipefail
   command -v claude >/dev/null 2>&1 || { echo "claude CLI not found on PATH; install it before running favor-the-reviewer." >&2; exit 1; }
+  command -v jq >/dev/null 2>&1 || { echo "jq not found on PATH; install it before running favor-the-reviewer." >&2; exit 1; }
   base="{{base}}"
   if [[ -z "$base" ]]; then
     base=$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null \
@@ -139,15 +140,32 @@ favor-the-reviewer base='':
   echo "Please help make our reviewer agent better by contributing to .claude/agents/rust-code-reviewer.md"
   start=$(date +%s)
   trap 'end=$(date +%s); printf "\nReview finished in %dm %02ds\n" $(( (end - start) / 60 )) $(( (end - start) % 60 ))' EXIT
+  jq_filter='. as $e |
+    if $e.type == "assistant" then
+      $e.message.content[]? |
+      if .type == "tool_use" then
+        "[tool] \(.name)" +
+        (.input |
+         if has("command") then ": \(.command | tostring | gsub("\n"; " ") | .[0:120])"
+         elif has("file_path") then ": \(.file_path)"
+         elif has("pattern") then ": \(.pattern)"
+         elif has("path") then ": \(.path)"
+         else "" end)
+      elif .type == "text" then .text
+      else empty end
+    elif $e.type == "result" then
+      "[done] \($e.subtype // "ok")"
+    else empty end'
   claude \
     --print \
-    --verbose \
+    --output-format stream-json \
     --agent rust-code-reviewer \
     --disallowed-tools "Edit Write NotebookEdit" \
     --permission-mode bypassPermissions \
     --model opus \
     --effort max \
-    "$prompt"
+    "$prompt" \
+    | jq -r "$jq_filter"
 
 ############################ no_std #################################
 
