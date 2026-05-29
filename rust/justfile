@@ -111,9 +111,9 @@ lint-docs:
 
 # Run the rust-code-reviewer agent over the current branch's Rust diff in an interactive session (latest opus, max effort). The agent reviews, asks which findings to apply, then applies them. Base auto-detects from upstream / origin/HEAD; override with `base=...`.
 [script('bash')]
-favor-the-reviewer base='':
+rust-review base='':
   set -euo pipefail
-  command -v claude >/dev/null 2>&1 || { echo "claude CLI not found on PATH; install it before running favor-the-reviewer." >&2; exit 1; }
+  command -v claude >/dev/null 2>&1 || { echo "claude CLI not found on PATH; install it before running rust-review." >&2; exit 1; }
   base="{{base}}"
   if [[ -z "$base" ]]; then
     # Prefer origin/HEAD (the repo's default branch) so a pushed feature
@@ -152,13 +152,13 @@ favor-the-reviewer base='':
   echo
   start=$(date +%s)
   trap 'rc=$?; end=$(date +%s); printf "\nReviewer ran for %dm %02ds (exit %d)\n" $(( (end - start) / 60 )) $(( (end - start) % 60 )) "$rc"' EXIT
-  echo "Please help us make our reviewer better by contributing to .claude/agents/rust-code-reviewer.md"
-  echo
   claude \
     --agent rust-code-reviewer \
     --model opus \
     --effort max \
     "$prompt"
+  echo
+  echo "Please help us make our reviewer better by contributing to .claude/agents/rust-code-reviewer.md"
 
 ############################ no_std #################################
 
